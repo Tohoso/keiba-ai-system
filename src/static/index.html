@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>競馬AI予想システム</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        .card h2 {
+            color: #4a5568;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 10px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            margin: 5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn:disabled {
+            background: #cbd5e0;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #4a5568;
+        }
+
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .input-group input:focus, .input-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .status.success {
+            background: #c6f6d5;
+            color: #22543d;
+            border: 1px solid #9ae6b4;
+        }
+
+        .status.error {
+            background: #fed7d7;
+            color: #742a2a;
+            border: 1px solid #fc8181;
+        }
+
+        .status.info {
+            background: #bee3f8;
+            color: #2a4365;
+            border: 1px solid #90cdf4;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .prediction-result {
+            background: #f7fafc;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+
+        .horse-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            margin: 5px 0;
+            background: white;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .horse-rank {
+            font-weight: bold;
+            color: #667eea;
+            margin-right: 10px;
+        }
+
+        .horse-name {
+            flex-grow: 1;
+            font-weight: 600;
+        }
+
+        .horse-odds {
+            color: #718096;
+            font-size: 0.9rem;
+        }
+
+        .feature-importance {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .feature-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .feature-bar {
+            width: 100px;
+            height: 20px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .feature-bar-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏇 競馬AI予想システム</h1>
+            <p>機械学習を活用した競馬予想システム</p>
+        </div>
+
+        <div class="grid">
+            <!-- システム状態 -->
+            <div class="card">
+                <h2>📊 システム状態</h2>
+                <div id="systemStatus">
+                    <div class="status info">システム状態を確認中...</div>
+                </div>
+                <button class="btn" onclick="checkSystemStatus()">状態更新</button>
+            </div>
+
+            <!-- データ収集 -->
+            <div class="card">
+                <h2>📥 データ収集</h2>
+                <div class="input-group">
+                    <label for="dataYear">収集年</label>
+                    <input type="number" id="dataYear" value="2023" min="2020" max="2024">
+                </div>
+                <button class="btn" onclick="collectYearData()">年間データ収集</button>
+                <button class="btn" onclick="collectRecentData()">最近のデータ収集</button>
+                <div id="dataCollectionStatus"></div>
+            </div>
+
+            <!-- モデル学習 -->
+            <div class="card">
+                <h2>🤖 モデル学習</h2>
+                <div class="input-group">
+                    <label for="trainYears">学習年（カンマ区切り）</label>
+                    <input type="text" id="trainYears" value="2023" placeholder="例: 2022,2023">
+                </div>
+                <div class="input-group">
+                    <label for="targetType">予測対象</label>
+                    <select id="targetType">
+                        <option value="rank">着順</option>
+                        <option value="win">勝利（1着）</option>
+                        <option value="place">複勝（3着以内）</option>
+                    </select>
+                </div>
+                <button class="btn" onclick="trainModel()">モデル学習開始</button>
+                <div id="trainingStatus"></div>
+            </div>
+
+            <!-- レース予測 -->
+            <div class="card">
+                <h2>🔮 レース予測</h2>
+                <div class="input-group">
+                    <label for="searchDate">検索日</label>
+                    <input type="date" id="searchDate">
+                </div>
+                <button class="btn" onclick="searchRaces()">レース検索</button>
+                
+                <div class="input-group" style="margin-top: 15px;">
+                    <label for="raceId">レースID</label>
+                    <input type="text" id="raceId" placeholder="レースIDを入力">
+                </div>
+                <button class="btn" onclick="predictRace()">予測実行</button>
+                
+                <div id="raceSearchResults"></div>
+                <div id="predictionResults"></div>
+            </div>
+
+            <!-- 特徴量重要度 -->
+            <div class="card">
+                <h2>📈 特徴量重要度</h2>
+                <button class="btn" onclick="getFeatureImportance()">重要度取得</button>
+                <div id="featureImportance"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初期化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 今日の日付を設定
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('searchDate').value = today;
+            
+            // システム状態を確認
+            checkSystemStatus();
+        });
+
+        // API呼び出し用のヘルパー関数
+        async function apiCall(endpoint, method = 'GET', data = null) {
+            const options = {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            };
+            
+            if (data) {
+                options.body = JSON.stringify(data);
+            }
+            
+            try {
+                const response = await fetch(`/api/keiba${endpoint}`, options);
+                return await response.json();
+            } catch (error) {
+                console.error('API Error:', error);
+                return { status: 'error', message: 'ネットワークエラーが発生しました' };
+            }
+        }
+
+        // システム状態確認
+        async function checkSystemStatus() {
+            const statusDiv = document.getElementById('systemStatus');
+            statusDiv.innerHTML = '<div class="status info"><span class="loading"></span>状態確認中...</div>';
+            
+            const result = await apiCall('/status');
+            
+            if (result.status === 'success') {
+                statusDiv.innerHTML = `
+                    <div class="status success">システム正常稼働中</div>
+                    <p><strong>利用可能データ年:</strong> ${result.available_years.join(', ') || 'なし'}</p>
+                    <p><strong>モデル状態:</strong> ${result.model_info.status || result.model_info.task_type || '未学習'}</p>
+                `;
+            } else {
+                statusDiv.innerHTML = `<div class="status error">エラー: ${result.message}</div>`;
+            }
+        }
+
+        // 年間データ収集
+        async function collectYearData() {
+            const year = parseInt(document.getElementById('dataYear').value);
+            const statusDiv = document.getElementById('dataCollectionStatus');
+            
+            statusDiv.innerHTML = '<div class="status info"><span class="loading"></span>データ収集中...</div>';
+            
+            const result = await apiCall('/data/collect', 'POST', { year: year });
+            
+            if (result.status === 'success') {
+                statusDiv.innerHTML = `
+                    <div class="status success">${result.message}</div>
+                    <p>収集統計: ${JSON.stringify(result.stats)}</p>
+                `;
+            } else {
+                statusDiv.innerHTML = `<div class="status error">エラー: ${result.message}</div>`;
+            }
+        }
+
+        // 最近のデータ収集
+        async function collectRecentData() {
+            const statusDiv = document.getElementById('dataCollectionStatus');
+            
+            statusDiv.innerHTML = '<div class="status info"><span class="loading"></span>最近のデータ収集中...</div>';
+            
+            const result = await apiCall('/data/recent', 'POST', { days: 7 });
+            
+            if (result.status === 'success') {
+                statusDiv.innerHTML = `
+                    <div class="status success">${result.message}</div>
+                    <p>収集統計: ${JSON.stringify(result.stats)}</p>
+                `;
+            } else {
+                statusDiv.innerHTML = `<div class="status error">エラー: ${result.message}</div>`;
+            }
+        }
+
+        // モデル学習
+        async function trainModel() {
+            const yearsStr = document.getElementById('trainYears').value;
+            const targetType = document.getElementById('targetType').value;
+            const statusDiv = document.getElementById('trainingStatus');
+            
+            const years = yearsStr.split(',').map(y => parseInt(y.trim()));
+            
+            statusDiv.innerHTML = '<div class="status info"><span class="loading"></span>モデル学習中...</div>';
+            
+            const result = await apiCall('/model/train', 'POST', { 
+                years: years, 
+                target_type: targetType 
+            });
+            
+            if (result.status === 'success') {
+                statusDiv.innerHTML = `
+                    <div class="status success">${result.message}</div>
+                    <p><strong>学習スコア:</strong> ${result.results.train_score.toFixed(4)}</p>
+                    <p><strong>検証スコア:</strong> ${result.results.val_score.toFixed(4)}</p>
+                    <p><strong>特徴量数:</strong> ${result.results.num_features}</p>
+                    <p><strong>サンプル数:</strong> ${result.results.num_samples}</p>
+                `;
+            } else {
+                statusDiv.innerHTML = `<div class="status error">エラー: ${result.message}</div>`;
+            }
+        }
+
+        // レース検索
+        async function searchRaces() {
+            const date = document.getElementById('searchDate').value;
+            const resultsDiv = document.getElementById('raceSearchResults');
+            
+            resultsDiv.innerHTML = '<div class="status info"><span class="loading"></span>レース検索中...</div>';
+            
+            const result = await apiCall(`/race/search?date=${date}`);
+            
+            if (result.status === 'success') {
+                if (result.races.length > 0) {
+                    let html = '<div class="status success">レースが見つかりました</div>';
+                    result.races.forEach(race => {
+                        html += `
+                            <div class="horse-item">
+                                <span class="horse-name">${race.race_name || race.race_id}</span>
+                                <span class="horse-odds">${race.place} (${race.num_horses}頭)</span>
+                                <button class="btn" onclick="document.getElementById('raceId').value='${race.race_id}'">選択</button>
+                            </div>
+                        `;
+                    });
+                    resultsDiv.innerHTML = html;
+                } else {
+                    resultsDiv.innerHTML = '<div class="status info">該当するレースが見つかりませんでした</div>';
+                }
+            } else {
+                resultsDiv.innerHTML = `<div class="status error">エラー: ${result.message}</div>`;
+            }
+        }
+
+        // レース予測
+        async function predictRace() {
+            const raceId = document.getElementById('raceId').value;
+            const resultsDiv = document.getElementById('predictionResults');
+            
+            if (!raceId) {
+                resultsDiv.innerHTML = '<div class="status error">レースIDを入力してください</div>';
+                return;
+            }
+            
+            resultsDiv.innerHTML = '<div class="status info"><span class="loading"></span>予測実行中...</div>';
+            
+            const result = await apiCall('/model/predict', 'POST', { race_id: raceId });
+            
+            if (result.status === 'success') {
+                let html = '<div class="status success">予測完了</div><div class="prediction-result">';
+                result.predictions.forEach((horse, index) => {
+                    html += `
+                        <div class="horse-item">
+                            <span class="horse-rank">${index + 1}位</span>
+                            <span class="horse-name">${horse.horse_name} (${horse.umaban}番)</span>
+                            <span class="horse-odds">予測着順: ${horse.predicted_rank.toFixed(2)}</span>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+                resultsDiv.innerHTML = html;
+            } else {
+                resultsDiv.innerHTML = `<div class="status error">エラー: ${result.message}</div>`;
+            }
+        }
+
+        // 特徴量重要度取得
+        async function getFeatureImportance() {
+            const importanceDiv = document.getElementById('featureImportance');
+            
+            importanceDiv.innerHTML = '<div class="status info"><span class="loading"></span>重要度取得中...</div>';
+            
+            const result = await apiCall('/model/feature_importance?top_n=20');
+            
+            if (result.status === 'success') {
+                let html = '<div class="status success">特徴量重要度</div><div class="feature-importance">';
+                const maxImportance = Math.max(...result.feature_importance.map(f => f.importance));
+                
+                result.feature_importance.forEach(feature => {
+                    const percentage = (feature.importance / maxImportance) * 100;
+                    html += `
+                        <div class="feature-item">
+                            <span>${feature.feature}</span>
+                            <div class="feature-bar">
+                                <div class="feature-bar-fill" style="width: ${percentage}%"></div>
+                            </div>
+                            <span>${feature.importance.toFixed(2)}</span>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+                importanceDiv.innerHTML = html;
+            } else {
+                importanceDiv.innerHTML = `<div class="status error">エラー: ${result.message}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>
